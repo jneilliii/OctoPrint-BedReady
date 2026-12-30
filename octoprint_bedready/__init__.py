@@ -286,13 +286,12 @@ class BedReadyPlugin(octoprint.plugin.SettingsPlugin,
         """Migrate settings to newer versions, including path normalization for backwards compatibility."""
         if current is None or current < 1:
             # Migrate old image paths from versions before path normalization (version 0 -> 1)
-            if current < 1:
-                reference_image = self._settings.get(["reference_image"])
-                if reference_image:
-                    normalized = self.normalize_image_path(reference_image)
-                    if normalized != reference_image:
-                        self._logger.info(f"Migrating reference_image from '{reference_image}' to '{normalized}'")
-                        self._settings.set(["reference_image"], normalized)
+            reference_image = self._settings.get(["reference_image"])
+            if reference_image:
+                normalized = self.normalize_image_path(reference_image)
+                if normalized != reference_image:
+                    self._logger.info(f"Migrating reference_image from '{reference_image}' to '{normalized}'")
+                    self._settings.set(["reference_image"], normalized)
 
     def on_settings_load(self):
         """Load settings and normalize any old image paths."""
