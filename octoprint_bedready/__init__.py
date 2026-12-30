@@ -266,10 +266,10 @@ class BedReadyPlugin(octoprint.plugin.SettingsPlugin,
     def download_snapshot(self, snapshot_url):
         deadline = time.monotonic() + SNAPSHOT_TIMEOUT
         with requests.get(snapshot_url, timeout=SNAPSHOT_TIMEOUT, stream=True) as response:
-            if response.status_code != 200:
-                raise SnapshotError("unable to download snapshot.")
-            if response.headers.get("Content-Type", "").lower().startswith("multipart/"):
-                raise SnapshotError("webcam snapshot url is a video stream, not a still image.")
+            response.raise_for_status()
+            content_type = response.headers.get("Content-Type", "")
+            if not content_type.lower().startswith("image/"):
+                raise SnapshotError(f"webcam snapshot url did not return an image (Content-Type: {content_type!r}).")
 
             content = bytearray()
             for chunk in response.iter_content(chunk_size=65536):
