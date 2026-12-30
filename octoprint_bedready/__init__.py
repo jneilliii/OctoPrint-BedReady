@@ -6,6 +6,7 @@ import octoprint.plugin
 import requests
 import os
 import datetime
+import time
 from pathlib import Path
 from octoprint.events import Events
 from octoprint.util.files import sanitize_filename
@@ -20,6 +21,10 @@ REFERENCE_FILENAME = "reference.jpg"
 # for debug comparison images
 DEBUG_IMAGE_PREFIX = "debug_comparison_"
 MAX_DEBUG_IMAGES = 5
+
+# limits for a snapshot download, so a URL that never ends can't use up memory
+SNAPSHOT_TIMEOUT = 20
+MAX_SNAPSHOT_BYTES = 20 * 1024 * 1024
 
 class SnapshotError(Exception):
     pass
@@ -250,16 +255,28 @@ class BedReadyPlugin(octoprint.plugin.SettingsPlugin,
             raise ValueError("missing or incorrect webcam snapshot url in OctoPrint webcam settings.")
 
         download_file_name = os.path.join(self.get_plugin_data_folder(), filename)
-        response = requests.get(snapshot_url, timeout=20)
-        if response.status_code == 200:
-            with open(download_file_name, "wb") as f:
-                f.write(response.content)
-            if os.path.exists(download_file_name):
-                return None
-            else:
-                raise SnapshotError("unable to save file.")
+        content = self.download_snapshot(snapshot_url)
+        with open(download_file_name, "wb") as f:
+            f.write(content)
+        if os.path.exists(download_file_name):
+            return None
         else:
-            raise SnapshotError("unable to download snapshot.")
+            raise SnapshotError("unable to save file.")
+
+    def download_snapshot(self, snapshot_url):
+        deadline = time.monotonic() + SNAPSHOT_TIMEOUT
+        with requests.get(snapshot_url, timeout=SNAPSHOT_TIMEOUT, stream=True) as response:
+            if response.status_code != 200:
+                raise SnapshotError("unable to download snapshot.")
+            if response.headers.get("Content-Type", "").lower().startswith("multipart/"):
+                raise SnapshotError("webcam snapshot url is a video stream, not a still image.")
+
+            content = bytearray()
+            for chunk in response.iter_content(chunk_size=65536):
+                content.extend(chunk)
+                if len(content) > MAX_SNAPSHOT_BYTES or time.monotonic() > deadline:
+                    raise SnapshotError("unable to download snapshot: response is too large or too slow.")
+            return bytes(content)
 
     # ~~ SettingsPlugin mixin
 
