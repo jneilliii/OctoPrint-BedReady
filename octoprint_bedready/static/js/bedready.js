@@ -136,6 +136,7 @@ $(function () {
                 new PNotify({
                     title: 'Snapshot Deleted',
                     text: filename,
+                    text_escape: true,
                     hide: true
                 });
               })
@@ -210,6 +211,7 @@ $(function () {
               new PNotify({
                   title: 'Debug Image Deleted',
                   text: debug_image.filename,
+                  text_escape: true,
                   hide: true,
                   type: 'success'
               });

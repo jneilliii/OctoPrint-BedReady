@@ -11,6 +11,7 @@ from pathlib import Path
 from octoprint.events import Events
 from octoprint.util.files import sanitize_filename
 from octoprint.webcams import get_snapshot_webcam
+from octoprint.access.permissions import Permissions
 
 TEST_FILENAME = "test.jpg"
 COMPARISON_FILENAME = "comparison.jpg"
@@ -332,19 +333,24 @@ class BedReadyPlugin(octoprint.plugin.SettingsPlugin,
 
     # ~~ TemplatePlugin mixin
 
+    def is_template_autoescaped(self):
+        return True
+
     def get_template_vars(self):
         return {"plugin_version": self._plugin_version}
 
     # ~~ Route hook
 
     def route_hook(self, server_routes, *args, **kwargs):
-        from octoprint.server.util.tornado import LargeResponseHandler, path_validation_factory
+        from octoprint.server import app
+        from octoprint.server.util.tornado import LargeResponseHandler, path_validation_factory, access_validation_factory
+        from octoprint.server.util.flask import permission_validator
         from octoprint.util import is_hidden_path
         return [
-            (r"/images/(.*)", LargeResponseHandler, dict(path=self.get_plugin_data_folder(),
-                                                         as_attachment=True,
-                                                         path_validation=path_validation_factory(
-                                                             lambda path: not is_hidden_path(path), status_code=404)))
+            (r"/images/(.*)", LargeResponseHandler,
+             {'path': self.get_plugin_data_folder(), 'as_attachment': True, 'path_validation': path_validation_factory(
+                 lambda path: not is_hidden_path(path), status_code=404),
+              'access_validation': access_validation_factory(app, permission_validator, Permissions.WEBCAM)})
         ]
 
     def compare_images(self, reference_image, comparison_image, crop_coords=None):
